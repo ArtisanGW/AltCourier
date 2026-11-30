@@ -1,6 +1,6 @@
 # Alt Courier
 
-## Unreleased
+## 0.1.4
 
 - Items in the reagent bag are sent too
 
