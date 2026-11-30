@@ -4,14 +4,13 @@ local _, addon = ...
 local Bags = {}
 addon.Bags = Bags
 
-local NUM_BAGS = NUM_BAG_SLOTS or 4
-
 -- Every bag item a category takes: ordered categories, and the slots of each by rule id.
 local function scanBags()
     local Categories, Exclusions = addon.Categories, addon.Exclusions
     local ordered = Categories.Ordered()
     local slotsByRule = {}
-    for bag = 0, NUM_BAGS do
+    -- The backpack, the four bags and the reagent bag.
+    for bag = BACKPACK_CONTAINER, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and info.itemID and not info.isBound and not info.isLocked

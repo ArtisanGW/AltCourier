@@ -1,5 +1,9 @@
 # Alt Courier
 
+## Unreleased
+
+- Items in the reagent bag are sent too
+
 ## 0.1.3
 
 - Settings: "Add character" for another account stays greyed out until you tick its box

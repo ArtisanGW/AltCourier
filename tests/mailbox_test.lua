@@ -42,10 +42,13 @@ MailFrame.GetLeft = function() return 100 end; MailFrame.GetRight = function() r
 MailFrame.GetBottom = function() return 300 end; MailFrame.GetTop = function() return 800 end
 MailFrame.IsVisible = function() return mode == "open" end   -- covered: parked under a hidden frame by another mail window
 local items = { { id = 1, name = "Sword", class = 2, sub = 7, bind = 2 }, { id = 3, name = "Linen Cloth", class = 7, sub = 5, bind = 0 } }
-C_Container = { GetContainerNumSlots = function(bag) return bag == 0 and #items or 0 end,
-  GetContainerItemInfo = function(bag, slot) local item = bag == 0 and items[slot]; if not item then return nil end
+-- The cloth sits in the reagent bag (bag 5), after the four normal bags.
+BACKPACK_CONTAINER = 0; NUM_BAG_SLOTS = 4; NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5
+local bags = { [0] = { items[1] }, [5] = { items[2] } }
+C_Container = { GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
+  GetContainerItemInfo = function(bag, slot) local item = bags[bag] and bags[bag][slot]; if not item then return nil end
     return { itemID = item.id, hyperlink = "|Hitem:" .. item.id .. ":|h[" .. item.name .. "]|h", isLocked = false } end,
-  PickupContainerItem = function(bag, slot) picked = items[slot] end }
+  PickupContainerItem = function(bag, slot) picked = bags[bag][slot] end }
 local byId = {}; for _, item in ipairs(items) do byId[item.id] = item end
 C_Item = { GetItemInfoInstant = function(id) local item = byId[id]; return id, nil, nil, nil, nil, item.class, item.sub end,
   GetItemInfo = function(itemLink) local id = type(itemLink) == "number" and itemLink or tonumber(itemLink:match("item:(%d+)")); local itemInfo = {}; itemInfo[14] = byId[id].bind; return unpack(itemInfo, 1, 17) end }
@@ -86,7 +89,7 @@ if CLOSE and CLOSE.OnClick then CLOSE.OnClick(CLOSE) print("  X pressed -> panel
 
 -- Checks
 for _, call in ipairs(calls) do assert(not call:find("MailFrame"), "the addon never shows the game's windows: " .. call) end
-assert(attached[1] == "Sword" and attached[2] == "Linen Cloth", "both kinds for the same alt go in one mail")
+assert(attached[1] == "Sword" and attached[2] == "Linen Cloth", "both kinds for the same alt go in one mail, the reagent bag too")
 assert(subject == "Items", "a mixed mail is subject Items")
 assert(recipient == "Bob Smith", "To: gets the full name")
 if mode == "open" then
