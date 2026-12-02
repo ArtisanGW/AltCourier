@@ -7,7 +7,8 @@
 --
 -- On the controller UI, while it's open, the controller's bottom face button (A)
 -- clicks the first button and the right one (B) the last, through the popup's own
--- override bindings, cleared when it closes. It's our own frame, not the game's
+-- override bindings, cleared when it closes (after the fight, if closed in one).
+-- It's our own frame, not the game's
 -- StaticPopup (shared windows the controller steers: our code in them breaks its
 -- navigation).
 local _, addon = ...
@@ -29,10 +30,23 @@ local function buttonLabel(key, fallback)
     return text
 end
 
+-- Gives A and B back to the game. Override bindings can't change in a fight:
+-- a popup closed in one gives them back once the fight is over.
+local releaseAfterCombat
 local function releaseControllerButtons()
-    if frame and type(ClearOverrideBindings) == "function" and not InCombatLockdown() then
-        ClearOverrideBindings(frame)
+    if not frame or type(ClearOverrideBindings) ~= "function" then return end
+    if InCombatLockdown() then
+        if not releaseAfterCombat then
+            releaseAfterCombat = CreateFrame("Frame")
+            releaseAfterCombat:SetScript("OnEvent", function(self)
+                self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+                if not frame:IsShown() then ClearOverrideBindings(frame) end
+            end)
+        end
+        releaseAfterCombat:RegisterEvent("PLAYER_REGEN_ENABLED")
+        return
     end
+    ClearOverrideBindings(frame)
 end
 
 local function build()
@@ -61,6 +75,9 @@ local function build()
         button:SetSize(Popup.BUTTON_WIDTH, Popup.BUTTON_HEIGHT)
         button:RegisterForClicks("AnyUp")
         button:SetScript("OnClick", function(self)
+            -- A or B pressed after the popup closed in a fight (its bindings wait
+            -- for the fight to end): nothing to answer any more.
+            if not frame:IsShown() then return end
             local onClick, typed = self.onClick, frame.editBox:GetText()
             frame:Hide()
             if onClick then onClick(typed) end
