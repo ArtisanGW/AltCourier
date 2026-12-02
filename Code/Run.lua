@@ -78,18 +78,9 @@ local function rulesLabel(batch)
     return "Items"
 end
 
-local function fill()
-    state.busy = false
-    if not (state.open and state.running) then return end
-    if CursorHasItem() then ClearCursor() end
-
-    local batch = addon.Bags.NextBatch(state.skipped)
-    if not batch then return finishRun("Done: nothing left to send.") end
-    if not sendTabOpen() then
-        setStatus("Open the |cffffd100Send Mail|r tab to go on.")
-        return
-    end
-
+-- Puts the batch's items in the send form's free attachment slots, as many
+-- as fit. Returns how many the game took.
+local function attachBatch(batch)
     local attached, slot = 0, 1
     for _, item in ipairs(batch.items) do
         while slot <= MAX_ATTACH and HasSendMailItem(slot) do slot = slot + 1 end
@@ -103,18 +94,12 @@ local function fill()
             slot = slot + 1
         end
     end
-    if attached == 0 then
-        -- The game took none of them: leave these kinds out and try the next.
-        for _, ruleId in ipairs(batch.rules) do state.skipped[ruleId] = true end
-        return fill()
-    end
+    return attached
+end
 
+-- What the panel says once the mail is filled.
+local function showFilled(batch, attached, mailName)
     local Characters = addon.Characters
-    local subject = #batch.rules == 1 and addon.Rules.byId[batch.rules[1]].subject or "Items"
-    local mailName = Characters.MailName(batch.target)
-    SendMailNameEditBox:SetText(mailName)
-    SendMailSubjectEditBox:SetText(subject)
-    state.owned, state.batch = true, batch
     local more = #batch.items - attached
     local moreText = more > 0 and (", " .. more .. " more after this") or ""
     local plural = attached == 1 and "" or "s"
@@ -126,6 +111,34 @@ local function fill()
         setStatus(("%s for %s: %d item%s attached%s.\nPress |cffffd100Send|r. Alt-click an item to never send it.")
             :format(rulesLabel(batch), Characters.ColoredName(batch.target), attached, plural, moreText))
     end
+end
+
+-- Fills the send form with the next batch: its items, the alt's name, a subject.
+local function fill()
+    state.busy = false
+    if not (state.open and state.running) then return end
+    if CursorHasItem() then ClearCursor() end
+
+    local batch = addon.Bags.NextBatch(state.skipped)
+    if not batch then return finishRun("Done: nothing left to send.") end
+    if not sendTabOpen() then
+        setStatus("Open the |cffffd100Send Mail|r tab to go on.")
+        return
+    end
+
+    local attached = attachBatch(batch)
+    if attached == 0 then
+        -- The game took none of them: leave these kinds out and try the next.
+        for _, ruleId in ipairs(batch.rules) do state.skipped[ruleId] = true end
+        return fill()
+    end
+
+    local subject = #batch.rules == 1 and addon.Rules.byId[batch.rules[1]].subject or "Items"
+    local mailName = addon.Characters.MailName(batch.target)
+    SendMailNameEditBox:SetText(mailName)
+    SendMailSubjectEditBox:SetText(subject)
+    state.owned, state.batch = true, batch
+    showFilled(batch, attached, mailName)
     addon.Refresh()
 end
 
