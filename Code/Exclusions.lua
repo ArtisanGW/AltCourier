@@ -58,8 +58,8 @@ function Exclusions.Include(text)
     local word = text:lower()
     if itemID then Exclusions.RemoveItem(itemID) end
     Exclusions.RemoveWord(word)
-    for id, name in pairs(excluded().items) do
-        if name:lower() == word then excluded().items[id] = nil end
+    for excludedItemID, itemName in pairs(excluded().items) do
+        if itemName:lower() == word then excluded().items[excludedItemID] = nil end
     end
 end
 
