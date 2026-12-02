@@ -1,11 +1,12 @@
 -- /altcourier (or /altc): alts, exclusions, the list and the settings by command.
 local _, addon = ...
 
+-- What's never sent: the words in quotes, then the items by name.
 local function excludedList()
-    local Exclusions, out = addon.Exclusions, {}
-    for _, word in ipairs(Exclusions.Words()) do out[#out + 1] = "\"" .. word .. "\"" end
-    for _, item in ipairs(Exclusions.Items()) do out[#out + 1] = item.name end
-    return out
+    local Exclusions, excluded = addon.Exclusions, {}
+    for _, word in ipairs(Exclusions.Words()) do excluded[#excluded + 1] = "\"" .. word .. "\"" end
+    for _, item in ipairs(Exclusions.Items()) do excluded[#excluded + 1] = item.name end
+    return excluded
 end
 
 local function printList()
@@ -30,36 +31,54 @@ local function printHelp()
     addon.Print("/altc settings - open the settings (mailing other accounts)")
 end
 
+-- Each command, given the text typed after it.
+local commands = {}
+
+function commands.add(typed)
+    local key = addon.Characters.Add(typed, false)
+    if key then addon.Print("Added " .. addon.Characters.ColoredName(key) .. ".") end
+end
+
+function commands.remove(typed)
+    if addon.Characters.Remove(typed) then
+        addon.Print("Removed " .. typed .. ".")
+    else
+        addon.Print("No such alt: " .. typed)
+    end
+end
+
+function commands.exclude(typed)
+    local Exclusions = addon.Exclusions
+    local itemID = Exclusions.ItemIDOf(typed)
+    if itemID then Exclusions.AddItem(itemID, Exclusions.NameOf(typed)) else Exclusions.AddWord(typed) end
+    if addon.Run.HoldsBatch() then addon.Run.Refill() end
+end
+
+function commands.include(typed)
+    addon.Exclusions.Include(typed)
+    addon.Print("Will send " .. typed .. " again.")
+    if addon.Run.HoldsBatch() then addon.Run.Refill() end
+end
+
+function commands.excluded()
+    local excluded = excludedList()
+    addon.Print(#excluded > 0 and ("Never sent: " .. table.concat(excluded, ", ")) or "Nothing excluded.")
+end
+
+commands.list = printList
+commands.settings = function() addon.OpenSettings() end
+
+-- These need something typed after them; without it, the help shows.
+local NEEDS_TEXT = { add = true, remove = true, exclude = true, include = true }
+
 SLASH_ALTCOURIER1 = "/altcourier"
 SLASH_ALTCOURIER2 = "/altc"
 SlashCmdList.ALTCOURIER = function(message)
-    local Characters, Exclusions, Run = addon.Characters, addon.Exclusions, addon.Run
-    local command, rest = (message or ""):match("^%s*(%S*)%s*(.-)%s*$")
+    local command, typed = (message or ""):match("^%s*(%S*)%s*(.-)%s*$")
     command = command:lower()
-    if command == "add" and rest ~= "" then
-        local key = Characters.Add(rest, false)
-        if key then addon.Print("Added " .. Characters.ColoredName(key) .. ".") end
-    elseif command == "remove" and rest ~= "" then
-        if Characters.Remove(rest) then
-            addon.Print("Removed " .. rest .. ".")
-        else
-            addon.Print("No such alt: " .. rest)
-        end
-    elseif command == "exclude" and rest ~= "" then
-        local itemID = Exclusions.ItemIDOf(rest)
-        if itemID then Exclusions.AddItem(itemID, Exclusions.NameOf(rest)) else Exclusions.AddWord(rest) end
-        if Run.HoldsBatch() then Run.Refill() end
-    elseif command == "include" and rest ~= "" then
-        Exclusions.Include(rest)
-        addon.Print("Will send " .. rest .. " again.")
-        if Run.HoldsBatch() then Run.Refill() end
-    elseif command == "excluded" then
-        local out = excludedList()
-        addon.Print(#out > 0 and ("Never sent: " .. table.concat(out, ", ")) or "Nothing excluded.")
-    elseif command == "list" then
-        printList()
-    elseif command == "settings" then
-        addon.OpenSettings()
+    local runCommand = commands[command]
+    if runCommand and not (NEEDS_TEXT[command] and typed == "") then
+        runCommand(typed)
     else
         printHelp()
     end
