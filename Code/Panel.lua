@@ -98,18 +98,24 @@ local function update(self)
         row:Show()
     end
 
-    local y = TOP_SPACE + #ordered * ROW_HEIGHT
+    -- Under the rows, top to bottom: Add a category, the status box, then two
+    -- rows of two buttons (left and right column).
+    local rowsBottom = TOP_SPACE + #ordered * ROW_HEIGHT
+    local statusTop = rowsBottom + 34
+    local firstButtonsTop = statusTop + STATUS_HEIGHT + 6
+    local secondButtonsTop = statusTop + STATUS_HEIGHT + 34
+    local leftColumn, rightColumn = 12, PANEL_WIDTH - 12 - 114
     local function place(widget, left, top)
         widget:ClearAllPoints()
         widget:SetPoint("TOPLEFT", self, "TOPLEFT", left, -top)
     end
-    place(self.add, 12, y + 4)
-    place(self.statusBox, 12, y + 34)
-    place(self.excluded, 12, y + 34 + STATUS_HEIGHT + 6)
-    place(self.settings, PANEL_WIDTH - 12 - 114, y + 34 + STATUS_HEIGHT + 6)
-    place(self.start, 12, y + 34 + STATUS_HEIGHT + 34)
-    place(self.skip, PANEL_WIDTH - 12 - 114, y + 34 + STATUS_HEIGHT + 34)
-    self:SetHeight(y + 34 + STATUS_HEIGHT + 34 + 24 + 14)
+    place(self.add, leftColumn, rowsBottom + 4)
+    place(self.statusBox, leftColumn, statusTop)
+    place(self.excluded, leftColumn, firstButtonsTop)
+    place(self.settings, rightColumn, firstButtonsTop)
+    place(self.start, leftColumn, secondButtonsTop)
+    place(self.skip, rightColumn, secondButtonsTop)
+    self:SetHeight(secondButtonsTop + 24 + 14)
 
     self.excluded.Label(("Never sent (%d)"):format(addon.Exclusions.Count()))
     self.start.Label(Run.IsRunning() and "Stop" or "Start")
