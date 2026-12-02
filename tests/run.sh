@@ -15,6 +15,7 @@ for lua in luajit "$ELUNE"; do
     "$lua" tests/categories_test.lua
     "$lua" tests/exclusions_test.lua
     "$lua" tests/popup_test.lua
+    "$lua" tests/item_load_test.lua
     "$lua" tests/release_test.lua
 done
 echo "all tests passed"

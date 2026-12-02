@@ -43,6 +43,12 @@ local function loadSettings()
     addon.Categories.Load()
 end
 
+-- The panel's "Ready" line follows the bags, while nothing is being sent.
+local function updateReadyLine()
+    local panel = addon.Panel.Frame()
+    if addon.Run.IsOpen() and not addon.Run.IsRunning() and panel and panel:IsShown() then addon.Run.ShowIdle() end
+end
+
 -- What each of the game's events does.
 local eventHandlers = {
     ADDON_LOADED = function(loadedAddon)
@@ -56,10 +62,10 @@ local eventHandlers = {
     MAIL_SHOW = function() addon.Mailbox.BeginVisit() end,
     MAIL_CLOSED = function() addon.Mailbox.EndVisit() end,
     MAIL_SEND_SUCCESS = function() addon.Run.Sent() end,
-    -- The bags changed: the panel's "Ready" line follows, while nothing is being sent.
-    BAG_UPDATE_DELAYED = function()
-        local panel = addon.Panel.Frame()
-        if addon.Run.IsOpen() and not addon.Run.IsRunning() and panel and panel:IsShown() then addon.Run.ShowIdle() end
+    BAG_UPDATE_DELAYED = updateReadyLine,
+    -- A bag item the game was still loading is there: it can be sorted now.
+    GET_ITEM_INFO_RECEIVED = function(itemID)
+        if addon.Rules.ItemLoaded(itemID) then updateReadyLine() end
     end,
 }
 

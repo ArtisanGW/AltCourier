@@ -51,7 +51,7 @@ C_Container = { GetContainerNumSlots = function(bag) return bags[bag] and #bags[
   PickupContainerItem = function(bag, slot) picked = bags[bag][slot] end }
 local byId = {}; for _, item in ipairs(items) do byId[item.id] = item end
 C_Item = { GetItemInfoInstant = function(id) local item = byId[id]; return id, nil, nil, nil, nil, item.class, item.sub end,
-  GetItemInfo = function(itemLink) local id = type(itemLink) == "number" and itemLink or tonumber(itemLink:match("item:(%d+)")); local itemInfo = {}; itemInfo[14] = byId[id].bind; return unpack(itemInfo, 1, 17) end }
+  GetItemInfo = function(itemLink) local id = type(itemLink) == "number" and itemLink or tonumber(itemLink:match("item:(%d+)")); local itemInfo = {}; itemInfo[1], itemInfo[14] = byId[id].name, byId[id].bind; return unpack(itemInfo, 1, 17) end }
 local attached = {}; HasSendMailItem = function(i) return attached[i] ~= nil end
 ClickSendMailItemButton = function(i) attached[i] = picked.name; picked = nil end
 CursorHasItem = function() return false end; ClearCursor = function() end

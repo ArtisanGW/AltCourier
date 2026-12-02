@@ -72,10 +72,20 @@ addRule({
 -- The old fixed kinds, before categories could be added or removed.
 Rules.DEFAULT_IDS = { "reagents", "leather", "boe" }
 
--- What the rules need to know about an item in a bag.
+-- Bag items the game hadn't loaded when asked: itemID -> true.
+local waitingItems = {}
+
+-- What the rules need to know about an item in a bag. nil while the game
+-- hasn't loaded the item (right after login): its bind type isn't known yet.
+-- Asking starts the load; GET_ITEM_INFO_RECEIVED says when it's done
+-- (Rules.ItemLoaded).
 -- info: C_Container.GetContainerItemInfo
 function Rules.Describe(info)
     local link = info.hyperlink or info.itemID
+    if not GetItemInfo(link) then
+        waitingItems[info.itemID] = true
+        return nil
+    end
     local _, _, _, _, _, classID, subclassID = GetItemInfoInstant(info.itemID)
     return {
         classID = classID,
@@ -84,4 +94,12 @@ function Rules.Describe(info)
         -- Some crafting materials live outside Trade Goods; the item says so.
         isCraftingReagent = select(17, GetItemInfo(info.itemID)) and true or false,
     }
+end
+
+-- An item loaded (GET_ITEM_INFO_RECEIVED): true, once, when it's one
+-- Describe waited for.
+function Rules.ItemLoaded(itemID)
+    if not waitingItems[itemID] then return false end
+    waitingItems[itemID] = nil
+    return true
 end

@@ -15,7 +15,9 @@ local function scanBags()
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and info.itemID and not info.isBound and not info.isLocked
                 and not Exclusions.Has(info.itemID, Exclusions.NameOf(info.hyperlink)) then
-                local category = Categories.Claim(ordered, addon.Rules.Describe(info))
+                -- An item the game is still loading waits for the next scan.
+                local description = addon.Rules.Describe(info)
+                local category = description and Categories.Claim(ordered, description)
                 if category then
                     slotsByRule[category.rule] = slotsByRule[category.rule] or {}
                     table.insert(slotsByRule[category.rule], { bag = bag, slot = slot })
