@@ -43,29 +43,28 @@ local function loadSettings()
     addon.Categories.Load()
 end
 
-local events = CreateFrame("Frame")
-events:RegisterEvent("ADDON_LOADED")
-events:RegisterEvent("PLAYER_LOGIN")
-events:RegisterEvent("MAIL_SHOW")
-events:RegisterEvent("MAIL_CLOSED")
-events:RegisterEvent("MAIL_SEND_SUCCESS")
-events:RegisterEvent("BAG_UPDATE_DELAYED")
-
-events:SetScript("OnEvent", function(_, event, arg1)
-    if event == "ADDON_LOADED" and arg1 == ADDON then
-        loadSettings()
-    elseif event == "PLAYER_LOGIN" then
+-- What each of the game's events does.
+local eventHandlers = {
+    ADDON_LOADED = function(loadedAddon)
+        if loadedAddon == ADDON then loadSettings() end
+    end,
+    PLAYER_LOGIN = function()
         addon.Characters.RememberMe()
         addon.Panel.Build()
         addon.RegisterSettings()
-    elseif event == "MAIL_SHOW" then
-        addon.Mailbox.BeginVisit()
-    elseif event == "MAIL_CLOSED" then
-        addon.Mailbox.EndVisit()
-    elseif event == "MAIL_SEND_SUCCESS" then
-        addon.Run.Sent()
-    elseif event == "BAG_UPDATE_DELAYED" then
+    end,
+    MAIL_SHOW = function() addon.Mailbox.BeginVisit() end,
+    MAIL_CLOSED = function() addon.Mailbox.EndVisit() end,
+    MAIL_SEND_SUCCESS = function() addon.Run.Sent() end,
+    -- The bags changed: the panel's "Ready" line follows, while nothing is being sent.
+    BAG_UPDATE_DELAYED = function()
         local panel = addon.Panel.Frame()
         if addon.Run.IsOpen() and not addon.Run.IsRunning() and panel and panel:IsShown() then addon.Run.ShowIdle() end
-    end
+    end,
+}
+
+local events = CreateFrame("Frame")
+for event in pairs(eventHandlers) do events:RegisterEvent(event) end
+events:SetScript("OnEvent", function(_, event, ...)
+    eventHandlers[event](...)
 end)
