@@ -38,6 +38,18 @@ InCombatLockdown = function() return inCombat end
 local boundKeys = {}
 SetOverrideBindingClick = function(_, _, key, buttonName) boundKeys[key] = buttonName end
 ClearOverrideBindings = function() boundKeys = {} end
+-- The game's secure wrap: its snippet runs before the button's own click, in a
+-- fight too (the buttons are protected), and owner:ClearBindings() lets A and B go.
+SecureHandlerWrapScript = function(button, script, _, preBody)
+  assert(not inCombat, "SecureHandlerWrapScript in a fight")
+  local ownScript = button.scripts[script]
+  button.scripts[script] = function(self, ...)
+    local snippet = assert(loadstring(preBody))
+    setfenv(snippet, { owner = { ClearBindings = function() boundKeys = {} end } })
+    snippet()
+    ownScript(self, ...)
+  end
+end
 
 local addon = {}
 assert(loadfile("Code/Popup.lua"))("AltCourier", addon)
@@ -54,13 +66,22 @@ assert(next(boundKeys) == nil, "closed: A and B are the game's again")
 
 showPopup()
 inCombat = true
-AltCourierPopupButton2:Click()
-assert(boundKeys.PAD1, "closed in a fight: the bindings can't change until it ends")
-AltCourierPopupButton1:Click()   -- A, pressed in the fight
-assert(answered == 0, "A on the closed popup answers nothing")
+AltCourierPopupButton2:Click()   -- B, pressed in the fight
+assert(next(boundKeys) == nil, "B in a fight: A and B are the game's again at once")
+assert(AltCourierPopup.shown, "the popup (protected) stays until the fight ends")
+AltCourierPopupButton1:Click()   -- the mouse on the popup still on screen
+assert(answered == 0, "the closed popup answers nothing")
 inCombat = false
 fire("PLAYER_REGEN_ENABLED")
-assert(next(boundKeys) == nil, "the fight over: A and B are the game's again")
+assert(not AltCourierPopup.shown, "the fight over: it closes")
+
+inCombat = true
+showPopup()
+assert(not AltCourierPopup.shown, "asked for in a fight: not shown yet")
+inCombat = false
+fire("PLAYER_REGEN_ENABLED")
+assert(AltCourierPopup.shown, "the fight over: it opens")
+AltCourierPopupButton2:Click()
 
 showPopup()
 AltCourierPopupButton1:Click()

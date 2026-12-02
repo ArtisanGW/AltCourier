@@ -11,12 +11,75 @@
 -- It's our own frame, not the game's
 -- StaticPopup (shared windows the controller steers: our code in them breaks its
 -- navigation).
+--
+-- The popup's buttons are protected (to let A and B go in a fight, below), and so
+-- is the popup: it can't be shown or hidden in a fight. Asked for in one, it
+-- opens once the fight is over; closed in one, it closes then.
+-- A and B are let go at once, also in a fight, where addon code can't clear
+-- bindings (ClearOverrideBindings is blocked): the popup is a secure handler
+-- header (SecureHandlerBaseTemplate), and each button's click first runs
+-- owner:ClearBindings() in the game's restricted environment
+-- (SecureHandlerWrapScript, SecureHandlers.lua:602; HANDLE:ClearBindings,
+-- RestrictedFrames.lua:537, forever branch). That only runs for a protected
+-- button clicked by the player (mouse or bound key), so the buttons are
+-- protected (SecureFrameTemplate). Else A, often Jump, would click the popup's
+-- button until the fight ends. Escape or Popup.Hide() in a fight is addon code:
+-- the popup, A and B stay until the fight ends.
 local _, addon = ...
 
 local Popup = { WIDTH = 440, BUTTON_WIDTH = 170, BUTTON_HEIGHT = 24, BUTTONS = 2, HINT_HEIGHT = 18 }
 addon.Popup = Popup
 
-local frame
+local frame                -- the popup, built on its first show
+local combatEndFrame       -- waits for the fight to end to close or show the popup
+local hideAfterCombat      -- closed in a fight: it hides when the fight ends
+local pendingOptions       -- the options of a popup asked for in a fight
+
+local function onCombatEnd(self)
+    self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    -- the close first: a popup asked for after it opens
+    if hideAfterCombat then
+        hideAfterCombat = false
+        frame:Hide()
+    end
+    if pendingOptions then
+        local waitingOptions = pendingOptions
+        pendingOptions = nil
+        Popup.Show(waitingOptions)
+    end
+end
+
+local function waitForCombatEnd()
+    if not combatEndFrame then
+        combatEndFrame = CreateFrame("Frame")
+        combatEndFrame:SetScript("OnEvent", onCombatEnd)
+    end
+    combatEndFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+end
+
+-- Closes the popup, or in a fight once it's over.
+local function hidePopup()
+    if not frame then return end
+    frame.editBox:ClearFocus()   -- the keys go back to the game now, also in a fight
+    if InCombatLockdown() then
+        hideAfterCombat = true
+        waitForCombatEnd()
+        return
+    end
+    frame:Hide()
+end
+
+-- A button's click: the popup closes, then the button does what it's for, with
+-- the typed line. Addon code calls this, never button:Click(): the secure wrap
+-- on the click errors when insecure code clicks.
+local function clickButton(button)
+    -- Closed in a fight, it stays on screen until the fight ends: a second click
+    -- (the mouse) answers nothing more.
+    if hideAfterCombat then return end
+    local onClick, typed = button.onClick, frame.editBox:GetText()
+    hidePopup()
+    if onClick then onClick(typed) end
+end
 
 local function controllerUIOn()
     return type(InputUtil) == "table" and type(InputUtil.IsGamepadUIEnabled) == "function"
@@ -50,7 +113,7 @@ local function releaseControllerButtons()
 end
 
 local function build()
-    frame = CreateFrame("Frame", "AltCourierPopup", UIParent)
+    frame = CreateFrame("Frame", "AltCourierPopup", UIParent, "SecureHandlerBaseTemplate")
     frame:SetFrameStrata("DIALOG")
     frame:SetToplevel(true)
     frame:EnableMouse(true)
@@ -67,21 +130,17 @@ local function build()
     frame.editBox:SetSize(Popup.WIDTH - 70, 24)
     frame.editBox:SetPoint("TOP", frame.text, "BOTTOM", 0, -12)
     frame.editBox:SetAutoFocus(false)
-    frame.editBox:SetScript("OnEscapePressed", function() frame:Hide() end)
+    frame.editBox:SetScript("OnEscapePressed", hidePopup)
 
     frame.buttons = {}
     for index = 1, Popup.BUTTONS do
-        local button = CreateFrame("Button", "AltCourierPopupButton" .. index, frame, "UIPanelButtonTemplate")
+        local button = CreateFrame("Button", "AltCourierPopupButton" .. index, frame,
+            "SecureFrameTemplate,UIPanelButtonTemplate")
         button:SetSize(Popup.BUTTON_WIDTH, Popup.BUTTON_HEIGHT)
         button:RegisterForClicks("AnyUp")
-        button:SetScript("OnClick", function(self)
-            -- A or B pressed after the popup closed in a fight (its bindings wait
-            -- for the fight to end): nothing to answer any more.
-            if not frame:IsShown() then return end
-            local onClick, typed = self.onClick, frame.editBox:GetText()
-            frame:Hide()
-            if onClick then onClick(typed) end
-        end)
+        button:SetScript("OnClick", clickButton)
+        -- Before the click above: A and B let go, in a fight too.
+        SecureHandlerWrapScript(button, "OnClick", frame, "owner:ClearBindings()")
         frame.buttons[index] = button
     end
     frame.hint = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
@@ -107,6 +166,13 @@ local function takeControllerButtons(first, last)
 end
 
 function Popup.Show(options)
+    if InCombatLockdown() then
+        -- A protected frame can't be shown in combat: after the fight.
+        pendingOptions = options
+        waitForCombatEnd()
+        return false
+    end
+    hideAfterCombat = false   -- shown again: a close waiting for the fight's end is off
     if not frame then build() end
     frame.text:SetText(options.text or "")
     frame.text:SetJustifyH("CENTER")
@@ -138,6 +204,9 @@ function Popup.Show(options)
     frame:SetHeight(height + Popup.BUTTON_HEIGHT + 16 + hintHeight)
     frame:Show()
     if options.input then frame.editBox:SetFocus() end
+    return true
 end
 
-function Popup.Hide() if frame then frame:Hide() end end
+function Popup.Hide()
+    hidePopup()
+end
