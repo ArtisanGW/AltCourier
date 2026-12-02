@@ -7,12 +7,12 @@ local _, addon = ...
 local Categories = {}
 addon.Categories = Categories
 
-local function database() return addon.settings end
+local function savedSettings() return addon.settings end
 
 -- Starts a new player with the old fixed three, and moves an older save's
 -- settings.targets (one alt per fixed kind) over to categories.
 function Categories.Load()
-    local settings = database()
+    local settings = savedSettings()
     if settings.categories then return end
     local oldTargets = settings.targets or {}
     local oldNames = { reagents = "reagents", leather = "pelts", boe = "boe" }
@@ -24,7 +24,7 @@ function Categories.Load()
 end
 
 function Categories.Find(ruleId)
-    for _, category in ipairs(database().categories) do
+    for _, category in ipairs(savedSettings().categories) do
         if category.rule == ruleId then return category end
     end
 end
@@ -40,7 +40,7 @@ end
 -- Returned as a new list, so the saved one keeps the order it was added in.
 function Categories.Ordered()
     local ordered = {}
-    for _, category in ipairs(database().categories) do
+    for _, category in ipairs(savedSettings().categories) do
         if addon.Rules.byId[category.rule] then ordered[#ordered + 1] = category end
     end
     table.sort(ordered, function(first, second)
@@ -62,12 +62,12 @@ end
 
 function Categories.Add(ruleId)
     if not addon.Rules.byId[ruleId] or Categories.Find(ruleId) then return end
-    local categories = database().categories
+    local categories = savedSettings().categories
     categories[#categories + 1] = { rule = ruleId }
 end
 
 function Categories.Remove(ruleId)
-    local categories = database().categories
+    local categories = savedSettings().categories
     for index, category in ipairs(categories) do
         if category.rule == ruleId then table.remove(categories, index) return end
     end
@@ -82,14 +82,14 @@ end
 
 -- An alt was forgotten: no category sends to them any more.
 function Categories.ForgetTarget(key)
-    for _, category in ipairs(database().categories) do
+    for _, category in ipairs(savedSettings().categories) do
         if category.target == key then category.target = nil end
     end
 end
 
 -- An alt's saved key changed (the same character, saved under a better name).
 function Categories.RenameTarget(oldKey, newKey)
-    for _, category in ipairs(database().categories) do
+    for _, category in ipairs(savedSettings().categories) do
         if category.target == oldKey then category.target = newKey end
     end
 end
